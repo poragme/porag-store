@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://porag-store.vercel.app/sitemap.xml
