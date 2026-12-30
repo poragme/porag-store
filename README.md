@@ -20,7 +20,7 @@ A native Linux app store with the full apt catalogue — search tens of thousand
 Download the `.deb` from the [latest release](https://github.com/poragme/porag-store/releases/latest), then double-click it, or run:
 
 ```sh
-sudo apt install ./porag-store_1.1.0_amd64.deb
+sudo apt install ./porag-store_1.2.0_amd64.deb
 ```
 
 Then open **Porag Store** from your app menu. Works on Ubuntu, Zorin OS and other Debian-based Linux (amd64).

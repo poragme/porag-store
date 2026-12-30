@@ -20,7 +20,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 APP_NAME = "Porag Store"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 CACHE_DIR = os.path.join(
     os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
     "porag-store")
@@ -233,6 +233,32 @@ def _data_dirs():
     return dirs
 
 
+def _bundled_icon_dirs():
+    """Dirs holding the icons shipped with Porag Store itself.
+
+    In the .deb they live in /usr/share/porag-store/icons (found both
+    absolutely and relative to /usr/bin/porag-store, so an extracted
+    .deb works too); in the source tree they are the repo's icons/
+    folder, next to or one level above this script. Sources and
+    licences for every bundled icon are in icons/LICENSES.txt.
+    """
+    here = os.path.dirname(os.path.realpath(__file__))
+    candidates = [
+        os.path.join(here, "icons"),
+        os.path.join(here, "..", "icons"),
+        os.path.join(here, "..", "share", "porag-store", "icons"),
+        "/usr/share/porag-store/icons",
+        "/usr/local/share/porag-store/icons",
+    ]
+    seen, out = set(), []
+    for path in candidates:
+        norm = os.path.normpath(path)
+        if norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out
+
+
 class IconFinder:
     """Finds a real PNG icon for a package on this machine.
 
@@ -240,7 +266,11 @@ class IconFinder:
     icon themes under the XDG data dirs (Papirus, Yaru, Adwaita, breeze,
     hicolor, ...), /usr/share/pixmaps, and the AppStream icon cache
     (/var/lib/app-info, /usr/share/swcatalog) which also covers many
-    apps that are not installed yet.
+    apps that are not installed yet. If the machine has none of those
+    for a package, the 64px icon bundled with Porag Store for each of
+    the curated Popular apps is used (see icons/LICENSES.txt), so they
+    show a real icon even with no icon theme installed. Only packages
+    with no icon anywhere keep the letter tile.
 
     Only PNG is used: Tkinter's PhotoImage reads PNG natively, while
     SVG would need an external converter that is not guaranteed to be
@@ -256,6 +286,7 @@ class IconFinder:
         self._desktop_icons = {}   # desktop id / exec name -> icon name
         self._theme_dirs = {}      # nominal size -> [apps dirs, best first]
         self._appstream_dirs = {}  # nominal size -> [dirs]
+        self._bundled = {}         # package name -> bundled PNG path
         self._cache = {}           # (pkg, size) -> path or None
 
     # ------------------------------------------------------------ index
@@ -275,6 +306,23 @@ class IconFinder:
             self._index_appstream()
         except Exception:
             pass
+        try:
+            self._index_bundled()
+        except Exception:
+            pass
+
+    def _index_bundled(self):
+        for icons_dir in _bundled_icon_dirs():
+            try:
+                names = os.listdir(icons_dir)
+            except OSError:
+                continue
+            for fname in names:
+                if fname.lower().endswith(".png"):
+                    # First (highest-priority) directory wins.
+                    self._bundled.setdefault(
+                        fname[:-len(".png")],
+                        os.path.join(icons_dir, fname))
 
     def _index_desktop_files(self):
         app_dirs = [os.path.join(d, "applications") for d in _data_dirs()]
@@ -437,6 +485,13 @@ class IconFinder:
         for name in names:
             path = os.path.join("/usr/share/pixmaps", name + ".png")
             if os.path.isfile(path):
+                return path
+        # Last resort before the letter tile: the icon bundled with
+        # Porag Store (curated Popular apps, keyed by package name;
+        # alias names cover e.g. chromium -> chromium-browser.png).
+        for name in [pkg] + names:
+            path = self._bundled.get(name)
+            if path:
                 return path
         return None
 
